@@ -2,7 +2,15 @@
 <html lang="ms">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1931">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Portfolio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="robots" content="noindex">
 <title>My Career Portfolio</title>
 <style>
@@ -177,7 +185,8 @@ dialog.big .foot{margin-top:.8rem;align-items:center}dialog.big .foot p{margin-r
 .sec .sec,.sec .tbl{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
 aside{background:none;border:0;display:flex;flex-direction:column}
 nav{gap:8px}
-#adm{background:#0a1f45d9}
+#adm,#pasang{background:#0a1f45d9}#pasang{border-color:var(--cyan)}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 nav button{position:relative;overflow:hidden;border:1px solid #8cc4ff3d;border-radius:14px;background:radial-gradient(120px circle at var(--mx,-200px) var(--my,-200px),#8ff0ff66,transparent 70%),linear-gradient(160deg,#ffffff2b,#ffffff08 45%,#5fb0ff1c),#0a1f45a6;-webkit-backdrop-filter:blur(7px) saturate(160%);backdrop-filter:blur(7px) saturate(160%);box-shadow:inset 0 1px 0 #ffffff5c,0 0 12px #2f8dff33;transition:transform .25s cubic-bezier(.2,.9,.3,1.3),border-color .25s,box-shadow .25s,color .25s}
 nav button{padding:.2rem .8rem .2rem .35rem}
 nav button::after{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:45%;background:linear-gradient(90deg,transparent,#e6fbff70,transparent);transform:translateX(-160%) skewX(-20deg);pointer-events:none}
@@ -277,6 +286,18 @@ const verb=n=>n==='Bahan PdP'?'Masukkan':'Tambah';
 const opts=o=>Array.isArray(o)?o:db.lists[o]||[];
 const inYear=(n,r,y)=>{if(!y)return true;if(n==='Jawatan'){const a=yearOf(n,r),e=isIso(r['Tarikh tamat'])?+r['Tarikh tamat'].slice(0,4):9999;return a<=y&&e>=y}return yearOf(n,r)===+y};
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,4500)}
+
+/* ---------- Pasang sebagai aplikasi ---------- */
+let ajak=null,semakan=Date.now();
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+const terpasang=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
+const bolehPasang=()=>!!AWAN&&!terpasang()&&(!!ajak||ios);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ajak=e;if(db&&page==='Dashboard'&&!$('#pasang')){const b=document.createElement('button');b.className='btn';b.id='pasang';b.textContent='Pasang aplikasi';$('#adm')?.before(b)}});
+addEventListener('appinstalled',()=>{ajak=null;$('#pasang')?.remove();toast('Aplikasi Portfolio telah dipasang.')});
+async function pasang(){if(ajak){const e=ajak;ajak=null;e.prompt();await e.userChoice;$('#pasang')?.remove();return}
+ await ask('Pasang pada iPhone atau iPad','Tekan butang Kongsi (kotak dengan anak panah ke atas) dalam Safari, pilih Tambah ke Skrin Utama atau Add to Home Screen, kemudian tekan Tambah.',[['Faham','','main']])}
+/* Aplikasi tiada butang muat semula, jadi semak kandungan baharu apabila dibuka kembali */
+document.addEventListener('visibilitychange',async()=>{if(document.hidden||!handle?.awan||dirty||Date.now()-semakan<60000||document.querySelector('dialog[open]'))return;semakan=Date.now();try{const r=await api('buka');if(r.ada&&r.versi!==stamp&&!dirty&&!document.querySelector('dialog[open]'))await bukaAwan(r)}catch{}});
 
 /* ---------- Google Drive melalui Apps Script ----------
    Alamat Web App (berakhir dengan /exec). Alamat ini bukan rahsia; sesiapa boleh membaca, dan hanya sesi admin boleh menulis. */
@@ -454,7 +475,7 @@ function air(cv,fx,fy,fr){if(cv._on)return;cv._on=1;const x=cv.getContext('2d'),
 function render(){
  $('#nav').innerHTML=MENU.map(m=>`<button data-page="${esc(m)}" ${m===page?'aria-current="page"':''}>${hx(m)}${esc(m)}</button>`).join('');
  const add=S[page]&&page!=='Bukti'?page:'';
- $('#main').innerHTML=`<div class="top">${page==='Dashboard'?'<span></span>':`<h1>${esc(page)}</h1>`}<div class="r"><span id="stat" role="status"></span>${AWAN&&!demo?`<button class="btn" id="adm">${admin?'Log keluar admin':'Log masuk admin'}</button>`:''}<button class="btn" id="save" hidden>Simpan</button>${page==='Laporan'?'<button class="btn main" id="print">Cetak atau simpan PDF</button>':''}${add&&sunting()?`<button class="btn main" data-new="${add}">${verb(add)} ${S[add].one}</button>`:''}</div></div>${demo?'<div class="note"><span>Ini data contoh. Perubahan tidak disimpan.</span><button class="btn" id="exit">Mula dengan fail sendiri</button></div>':''}<div id="body"></div>`;
+ $('#main').innerHTML=`<div class="top">${page==='Dashboard'?'<span></span>':`<h1>${esc(page)}</h1>`}<div class="r"><span id="stat" role="status"></span>${page==='Dashboard'&&bolehPasang()?'<button class="btn" id="pasang">Pasang aplikasi</button>':''}${AWAN&&!demo?`<button class="btn" id="adm">${admin?'Log keluar admin':'Log masuk admin'}</button>`:''}<button class="btn" id="save" hidden>Simpan</button>${page==='Laporan'?'<button class="btn main" id="print">Cetak atau simpan PDF</button>':''}${add&&sunting()?`<button class="btn main" data-new="${add}">${verb(add)} ${S[add].one}</button>`:''}</div></div>${demo?'<div class="note"><span>Ini data contoh. Perubahan tidak disimpan.</span><button class="btn" id="exit">Mula dengan fail sendiri</button></div>':''}<div id="body"></div>`;
  body();status();const a=$('#air1');if(a)air(a,.74,.42,.42)}
 function body(){$('#body').innerHTML=page==='Dashboard'?me()+`<div id="dash">${dash()}</div>`:page==='Laporan'?report():page==='Profil'?profil():list(page)}
 function years(){let a=isIso(db.profil['Tarikh mula berkhidmat'])?+db.profil['Tarikh mula berkhidmat'].slice(0,4):NOW,b=NOW;for(const n of['Aktiviti','Anugerah','Jawatan','Pengajaran','Bahan PdP'])for(const r of db[n]){const y=yearOf(n,r);if(y>1949&&y<2101){a=Math.min(a,y);b=Math.max(b,y)}}return Array.from({length:b-a+1},(_,i)=>a+i)}
@@ -622,6 +643,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
  if(d.shot)big(d.shot);else if(d.start)start(d.start);else if(d.page){page=d.page;flt={q:'',k:'',p:'',s:''};render();scrollTo(0,0)}else if('y'in d){yr=String(yr)===d.y?'':d.y;rep=null;const x=$('.scroll').scrollLeft;$('#dash').innerHTML=dash();$('.scroll').scrollLeft=x;$(`[data-y="${d.y}"]`)?.focus()}
  else if(d.new)edit(d.new);else if(d.edit){const[n,id]=d.edit.split('|');edit(n,db[n].find(r=>r.ID===id))}
  else if(t.id==='save')save();else if(t.id==='print')print();
+ else if(t.id==='pasang')pasang();
  else if(t.id==='tukar'){if(await logAdmin(true))toast('Kata laluan admin ditukar.')}
  else if(t.id==='adm'){if(!admin){try{if(await logAdmin()){render();toast('Anda kini boleh menyunting kandungan.')}}catch(x){toast(x.message)}}else{if(dirty&&await ask('Log keluar tanpa menyimpan?','Ada perubahan yang belum disimpan ke Google Drive.',[['Batal',''],['Log keluar','ya','del']])!=='ya')return;await saving;const buang=dirty;dirty=false;ingatAdmin('');render();if(buang)try{await bukaAwan()}catch(x){toast(x.message)}}}
  else if(t.id==='import'){const n=Object.keys(S).reduce((a,k)=>a+db[k].length,0);if(n&&await ask('Gantikan semua rekod?',`${n} rekod semasa akan digantikan dengan kandungan fail yang anda pilih.`,[['Batal',''],['Pilih fail','ya','del']])!=='ya')return;$('#file').click()}
@@ -645,7 +667,7 @@ function sample(){const d=blank(),K=LISTS.Kategori,Y=NOW;d.profil={Nama:'Nama Co
  put('Pengajaran',{Kursus:'Pemasangan elektrik',Tahun:Y,Semester:'1',Kelas:'Kelas A','Bilangan pelajar':25,'Jam seminggu':12,'Kadar lulus (%)':96});
  put('Kelayakan',{'Nama kelayakan':'Pentauliahan pegawai penilai',Jenis:'Pentauliahan',Institusi:'Badan Contoh','Tarikh diperoleh':(Y-3)+'-02-01','Tarikh luput':new Date(Date.now()+40*864e5).toISOString().slice(0,10)});
  put('Bahan PdP',{'Tajuk bahan':'Contoh website bahan',Pautan:'https://example.com/',Jenis:'Website',Kursus:'Pemasangan elektrik',Tarikh:Y+'-06-10',Huraian:'Gantikan dengan pautan website anda sendiri.'});return d}
-home();if(AWAN)start('awan');air($('#air0'),.8,.45,.3);
+home();if(AWAN){start('awan');if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}air($('#air0'),.8,.45,.3);
 </script>
 </body>
 </html>

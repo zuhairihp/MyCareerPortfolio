@@ -3,6 +3,7 @@
 Website portfolio kerjaya. Rekod disimpan dalam satu fail Excel di Google Drive pemilik melalui Google Apps Script.
 
 - `index.html`: website (GitHub Pages)
+- `manifest.webmanifest`, `sw.js`, `icons/`: supaya website boleh dipasang pada Android dan iPhone
 - `apps-script/`: kod Web App yang menyimpan fail Excel dan lampiran
 
 Tiada rekod, gambar atau kunci disimpan dalam repositori ini. Jangan muat naik fail Excel atau sijil ke sini.
