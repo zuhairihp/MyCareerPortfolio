@@ -19,12 +19,10 @@ function doPost(e) {
   let hasil;
   try {
     const p = JSON.parse(e.postData.contents);
-    const terbuka = { status: status_, cipta: cipta_, masuk: masuk_ };
-    const baca = { buka: buka_, gambar: gambar_, tetap: tetap_ };
+    const terbuka = { status: status_, buka: buka_, gambar: gambar_, masuk: masuk_, tetap: tetap_ };
     const tulis = { simpan: simpan_, lampir: lampir_ };
     const ada = function (o) { return Object.prototype.hasOwnProperty.call(o, p.aksi); };
     if (ada(terbuka)) hasil = terbuka[p.aksi](p);
-    else if (ada(baca)) { semakPeranti_(p); hasil = baca[p.aksi](p); }
     else if (ada(tulis)) { semakAdmin_(p); hasil = tulis[p.aksi](p); }
     else throw Error('Permintaan tidak dikenali.');
   } catch (x) {
@@ -33,20 +31,15 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(hasil)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/** Lupa kata laluan admin? Jalankan fungsi ini dalam editor, kemudian tetapkan yang baharu pada peranti yang masih bersambung. */
+/** Lupa kata laluan admin? Jalankan fungsi ini, kemudian tekan Log masuk admin di website dalam masa 15 minit untuk menetapkan yang baharu. */
 function padamKataLaluan() {
-  PropertiesService.getScriptProperties().deleteProperty('ADMIN');
+  const s = PropertiesService.getScriptProperties();
+  s.deleteProperty('ADMIN');
+  s.setProperty('TETINGKAP', String(Date.now() + 15 * 60 * 1000));
   CacheService.getScriptCache().remove('GAGAL');
 }
 
-/** Putuskan semua peranti. Selepas ini, log masuk semula dengan kata laluan admin pada setiap peranti. */
-function putuskanSemuaPeranti() {
-  const s = PropertiesService.getScriptProperties();
-  s.deleteProperty('PERANTI');
-  if (s.getProperty('ADMIN')) s.setProperty('KATA', 'ditutup');
-}
-
-/* ---------- Akses: kunci peranti untuk membaca, sesi admin untuk menulis ---------- */
+/* ---------- Akses: semua orang boleh membaca, hanya sesi admin boleh menulis ---------- */
 function sifat_(k, v) {
   const s = PropertiesService.getScriptProperties();
   if (v !== undefined) s.setProperty(k, v);
@@ -61,7 +54,7 @@ function kunci_(f) {
   try { return f(); } finally { l.releaseLock(); }
 }
 function status_() {
-  return { sedia: !!(sifat_('KATA') || sifat_('ADMIN')), admin: !!sifat_('ADMIN') };
+  return { admin: !!sifat_('ADMIN') };
 }
 function garam_(token) {
   const g = Utilities.getUuid();
@@ -74,19 +67,6 @@ function padan_(rekod, token) {
 function rawak_() {
   return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
 }
-function cipta_(p) {
-  if (!/^[0-9a-f]{64}$/.test(p.token || '')) throw Error('Kunci peranti tidak sah.');
-  return kunci_(function () {
-    if (status_().sedia) throw Error('Portfolio ini sudah ada pemilik.');
-    sifat_('KATA', garam_(p.token));
-    return { ok: true };
-  });
-}
-function semakPeranti_(p) {
-  if (padan_(sifat_('KATA'), p.token)) return;
-  if (typeof p.token === 'string' && JSON.parse(sifat_('PERANTI') || '[]').indexOf(cincang_('', p.token)) >= 0) return;
-  throw Error('Peranti belum disambungkan.');
-}
 function semakAdmin_(p) {
   const c = CacheService.getScriptCache(), k = 'S' + cincang_('', String(p.admin || ''));
   if (!p.admin || c.get(k) !== '1') throw Error('Sesi admin tamat.');
@@ -97,7 +77,6 @@ function sesi_() {
   CacheService.getScriptCache().put('S' + cincang_('', a), '1', TEMPOH_ADMIN);
   return a;
 }
-/** Kata laluan yang betul memberi sesi admin dan kunci peranti baharu jika perlu. */
 function masuk_(p) {
   return kunci_(function () {
     const c = CacheService.getScriptCache(), gagal = Number(c.get('GAGAL') || 0);
@@ -108,22 +87,17 @@ function masuk_(p) {
       throw Error('Kata laluan salah.');
     }
     c.remove('GAGAL');
-    const h = { admin: sesi_() };
-    try { semakPeranti_(p); } catch (x) {
-      const senarai = JSON.parse(sifat_('PERANTI') || '[]');
-      h.peranti = rawak_();
-      senarai.push(cincang_('', h.peranti));
-      sifat_('PERANTI', JSON.stringify(senarai.slice(-20)));
-    }
-    return h;
+    return { admin: sesi_() };
   });
 }
-/** Tetapkan kata laluan kali pertama (peranti bersambung) atau tukar (sesi admin). */
+/** Tukar kata laluan (sesi admin), atau tetapkan kali pertama oleh pemilik (kunci pemilik atau tetingkap 15 minit). */
 function tetap_(p) {
   if (!/^[0-9a-f]{64}$/.test(p.sandi || '')) throw Error('Kata laluan tidak sah.');
   return kunci_(function () {
     if (sifat_('ADMIN')) semakAdmin_(p);
+    else if (!padan_(sifat_('KATA'), p.token) && Date.now() > Number(sifat_('TETINGKAP') || 0)) throw Error('Kata laluan admin belum ditetapkan oleh pemilik.');
     sifat_('ADMIN', garam_(p.sandi));
+    ['KATA', 'PERANTI', 'TETINGKAP'].forEach(function (k) { PropertiesService.getScriptProperties().deleteProperty(k); });
     return { admin: sesi_() };
   });
 }

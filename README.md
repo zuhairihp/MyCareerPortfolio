@@ -13,13 +13,9 @@ Selepas mengubah kod di script.google.com, buka **Deploy > Manage deployments**,
 
 ## Akses
 
-- Peranti bersambung terus membuka portfolio dalam mod paparan.
-- Log masuk admin diperlukan untuk menyunting. Sesi tamat selepas 6 jam atau apabila tab ditutup.
-- Pada peranti baharu, masukkan kata laluan admin sekali. Tanpa kata laluan, rekod tidak dipaparkan.
+- Sesiapa yang membuka alamat website boleh **melihat** semua kandungan, termasuk sijil dan gambar yang dilampirkan.
+- Hanya log masuk admin boleh **menyunting**. Sesi tamat selepas 6 jam atau apabila tab ditutup.
 
-## Pemulihan (dalam editor Apps Script)
+## Lupa kata laluan admin
 
-- Lupa kata laluan: jalankan `padamKataLaluan`, kemudian tetapkan yang baharu pada peranti yang masih bersambung.
-- Peranti hilang: jalankan `putuskanSemuaPeranti`, kemudian log masuk semula pada setiap peranti.
-
-Kedua-duanya tidak memadam rekod.
+Dalam editor Apps Script, jalankan `padamKataLaluan`. Dalam masa 15 minit, tekan **Log masuk admin** di website dan tetapkan kata laluan baharu. Rekod tidak terpadam.
