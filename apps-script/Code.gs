@@ -8,7 +8,8 @@ const LAMPIRAN = 'Lampiran';
 const FAIL = 'Portfolio_Kerjaya.xlsx';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const JENIS = /^(image\/(jpeg|png|webp|gif|heic|heif)|application\/pdf)$/;
-const HAD_CUBAAN = 8;
+const HAD_CUBAAN = 5;
+const TEMPOH_ADMIN = 21600; // 6 jam
 
 function doGet() {
   return ContentService.createTextOutput('My Career Portfolio: sambungan aktif.');
@@ -18,27 +19,34 @@ function doPost(e) {
   let hasil;
   try {
     const p = JSON.parse(e.postData.contents);
-    if (p.aksi === 'status') hasil = { sedia: !!sifat_('KATA') };
-    else if (p.aksi === 'cipta') hasil = cipta_(p);
-    else {
-      semak_(p.token);
-      const aksi = { buka: buka_, simpan: simpan_, lampir: lampir_, gambar: gambar_ }[p.aksi];
-      if (!aksi) throw Error('Permintaan tidak dikenali.');
-      hasil = aksi(p);
-    }
+    const terbuka = { status: status_, cipta: cipta_, masuk: masuk_ };
+    const baca = { buka: buka_, gambar: gambar_, tetap: tetap_ };
+    const tulis = { simpan: simpan_, lampir: lampir_ };
+    const ada = function (o) { return Object.prototype.hasOwnProperty.call(o, p.aksi); };
+    if (ada(terbuka)) hasil = terbuka[p.aksi](p);
+    else if (ada(baca)) { semakPeranti_(p); hasil = baca[p.aksi](p); }
+    else if (ada(tulis)) { semakAdmin_(p); hasil = tulis[p.aksi](p); }
+    else throw Error('Permintaan tidak dikenali.');
   } catch (x) {
     hasil = { ralat: x.message || String(x) };
   }
   return ContentService.createTextOutput(JSON.stringify(hasil)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/** Lupa kata laluan? Jalankan fungsi ini dalam editor, kemudian tetapkan yang baharu di website. */
+/** Lupa kata laluan admin? Jalankan fungsi ini dalam editor, kemudian tetapkan yang baharu pada peranti yang masih bersambung. */
 function padamKataLaluan() {
-  PropertiesService.getScriptProperties().deleteProperty('KATA');
+  PropertiesService.getScriptProperties().deleteProperty('ADMIN');
   CacheService.getScriptCache().remove('GAGAL');
 }
 
-/* ---------- Kata laluan ---------- */
+/** Putuskan semua peranti. Selepas ini, log masuk semula dengan kata laluan admin pada setiap peranti. */
+function putuskanSemuaPeranti() {
+  const s = PropertiesService.getScriptProperties();
+  s.deleteProperty('PERANTI');
+  if (s.getProperty('ADMIN')) s.setProperty('KATA', 'ditutup');
+}
+
+/* ---------- Akses: kunci peranti untuk membaca, sesi admin untuk menulis ---------- */
 function sifat_(k, v) {
   const s = PropertiesService.getScriptProperties();
   if (v !== undefined) s.setProperty(k, v);
@@ -52,23 +60,72 @@ function kunci_(f) {
   l.waitLock(25000);
   try { return f(); } finally { l.releaseLock(); }
 }
+function status_() {
+  return { sedia: !!(sifat_('KATA') || sifat_('ADMIN')), admin: !!sifat_('ADMIN') };
+}
+function garam_(token) {
+  const g = Utilities.getUuid();
+  return g + '|' + cincang_(g, token);
+}
+function padan_(rekod, token) {
+  const s = String(rekod || '').split('|');
+  return s.length === 2 && typeof token === 'string' && cincang_(s[0], token) === s[1];
+}
+function rawak_() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+}
 function cipta_(p) {
-  if (!/^[0-9a-f]{64}$/.test(p.token || '')) throw Error('Kata laluan tidak sah.');
+  if (!/^[0-9a-f]{64}$/.test(p.token || '')) throw Error('Kunci peranti tidak sah.');
   return kunci_(function () {
-    if (sifat_('KATA')) throw Error('Kata laluan sudah ditetapkan.');
-    const garam = Utilities.getUuid();
-    sifat_('KATA', garam + '|' + cincang_(garam, p.token));
+    if (status_().sedia) throw Error('Portfolio ini sudah ada pemilik.');
+    sifat_('KATA', garam_(p.token));
     return { ok: true };
   });
 }
-function semak_(token) {
-  const c = CacheService.getScriptCache(), gagal = Number(c.get('GAGAL') || 0);
-  if (gagal >= HAD_CUBAAN) throw Error('Terlalu banyak cubaan. Cuba semula selepas 15 minit.');
-  const s = (sifat_('KATA') || '').split('|');
-  if (s.length !== 2 || typeof token !== 'string' || cincang_(s[0], token) !== s[1]) {
-    c.put('GAGAL', String(gagal + 1), 900);
-    throw Error('Kata laluan salah.');
-  }
+function semakPeranti_(p) {
+  if (padan_(sifat_('KATA'), p.token)) return;
+  if (typeof p.token === 'string' && JSON.parse(sifat_('PERANTI') || '[]').indexOf(cincang_('', p.token)) >= 0) return;
+  throw Error('Peranti belum disambungkan.');
+}
+function semakAdmin_(p) {
+  const c = CacheService.getScriptCache(), k = 'S' + cincang_('', String(p.admin || ''));
+  if (!p.admin || c.get(k) !== '1') throw Error('Sesi admin tamat.');
+  c.put(k, '1', TEMPOH_ADMIN);
+}
+function sesi_() {
+  const a = rawak_();
+  CacheService.getScriptCache().put('S' + cincang_('', a), '1', TEMPOH_ADMIN);
+  return a;
+}
+/** Kata laluan yang betul memberi sesi admin dan kunci peranti baharu jika perlu. */
+function masuk_(p) {
+  return kunci_(function () {
+    const c = CacheService.getScriptCache(), gagal = Number(c.get('GAGAL') || 0);
+    if (!sifat_('ADMIN')) throw Error('Kata laluan admin belum ditetapkan.');
+    if (gagal >= HAD_CUBAAN) throw Error('Terlalu banyak cubaan. Cuba semula selepas 15 minit.');
+    if (!padan_(sifat_('ADMIN'), p.sandi)) {
+      c.put('GAGAL', String(gagal + 1), 900);
+      throw Error('Kata laluan salah.');
+    }
+    c.remove('GAGAL');
+    const h = { admin: sesi_() };
+    try { semakPeranti_(p); } catch (x) {
+      const senarai = JSON.parse(sifat_('PERANTI') || '[]');
+      h.peranti = rawak_();
+      senarai.push(cincang_('', h.peranti));
+      sifat_('PERANTI', JSON.stringify(senarai.slice(-20)));
+    }
+    return h;
+  });
+}
+/** Tetapkan kata laluan kali pertama (peranti bersambung) atau tukar (sesi admin). */
+function tetap_(p) {
+  if (!/^[0-9a-f]{64}$/.test(p.sandi || '')) throw Error('Kata laluan tidak sah.');
+  return kunci_(function () {
+    if (sifat_('ADMIN')) semakAdmin_(p);
+    sifat_('ADMIN', garam_(p.sandi));
+    return { admin: sesi_() };
+  });
 }
 
 /* ---------- Fail ---------- */

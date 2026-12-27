@@ -13,8 +13,13 @@ Selepas mengubah kod di script.google.com, buka **Deploy > Manage deployments**,
 
 ## Akses
 
-Tiada kata laluan. Peranti pertama menjana kunci rawak dan menyimpannya sendiri. Peranti lain disambungkan melalui **Profil > Salin pautan peranti**. Jangan kongsi pautan itu.
+- Peranti bersambung terus membuka portfolio dalam mod paparan.
+- Log masuk admin diperlukan untuk menyunting. Sesi tamat selepas 6 jam atau apabila tab ditutup.
+- Pada peranti baharu, masukkan kata laluan admin sekali. Tanpa kata laluan, rekod tidak dipaparkan.
 
-## Hilang semua peranti
+## Pemulihan (dalam editor Apps Script)
 
-Dalam editor Apps Script, jalankan fungsi `padamKataLaluan`, kemudian **segera** buka website: peranti pertama yang membukanya akan memegang portfolio. Rekod tidak terpadam.
+- Lupa kata laluan: jalankan `padamKataLaluan`, kemudian tetapkan yang baharu pada peranti yang masih bersambung.
+- Peranti hilang: jalankan `putuskanSemuaPeranti`, kemudian log masuk semula pada setiap peranti.
+
+Kedua-duanya tidak memadam rekod.
