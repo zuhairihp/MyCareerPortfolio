@@ -81,6 +81,7 @@ main{overflow-x:clip;padding:1.25rem clamp(1rem,3vw,2.25rem) 4rem;min-width:0}
 #hero .cut{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:calc(100% + 34px);max-width:none;filter:drop-shadow(-7px 0 16px #35d6f266) drop-shadow(7px 0 16px #ff6f9144)}
 #hero .framed{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:78%;aspect-ratio:4/5;object-fit:cover;object-position:50% 0;clip-path:polygon(50% 0,100% 18%,100% 82%,50% 100%,0 82%,0 18%)}
 #hero .nopic{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%)}
+.acts2{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:.9rem}
 .pic{display:flex;gap:1.25rem;align-items:center;flex-wrap:wrap;margin-bottom:1.5rem}.pic img{width:96px;aspect-ratio:4/5;object-fit:cover;object-position:50% 0;border-radius:8px;background:#fff}
 /* jalur */
 .strip{border:1px solid var(--line);border-top:2px solid var(--blue);background:linear-gradient(180deg,#12305fcc,#0c1f41cc);padding:1.1rem 1.1rem .9rem;margin-bottom:1.5rem}
@@ -226,7 +227,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   <canvas class="air" id="air0" aria-hidden="true"></canvas>
   <div><h1 class="metal">My Career Portfolio</h1><p class="mute" style="margin-top:.75rem">Rekod aktiviti, jawatan, anugerah dan bukti sepanjang perkhidmatan, disimpan dalam satu fail Excel milik anda.</p></div>
   <div class="acts" id="acts"></div>
-  <p class="err" id="serr" role="alert"></p>
+  <p id="smsg" role="status"></p><p class="err" id="serr" role="alert"></p>
   <ol id="langkah"><li>Cipta fail Excel dan simpan dalam folder Google Drive pada komputer anda.</li><li>Isi rekod di website ini. Setiap simpanan ditulis ke fail Excel itu.</li><li>Muat naik sijil dan gambar ke Google Drive, kemudian tampal pautannya pada rekod.</li></ol>
 </section>
 <canvas id="mesin" aria-hidden="true" hidden></canvas><canvas id="redup" aria-hidden="true"></canvas>
@@ -276,28 +277,28 @@ const inYear=(n,r,y)=>{if(!y)return true;if(n==='Jawatan'){const a=yearOf(n,r),e
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,4500)}
 
 /* ---------- Google Drive melalui Apps Script ----------
-   Alamat Web App (berakhir dengan /exec). Alamat ini bukan rahsia; data dilindungi kata laluan. */
+   Alamat Web App (berakhir dengan /exec). Alamat ini bukan rahsia; hanya peranti yang memegang kunci boleh membaca atau menulis. */
 const AWAN='https://script.google.com/macros/s/AKfycbyJcaElNKT640a56TAd6a8iiuedUn-NCI4I72Xmp5PnNmBq8eAGMFHBBjtg2LspkDkXiw/exec';
-let token='',tunggu=false;const petiGambar=new Map();
-const simpanan=()=>{for(const g of[()=>localStorage,()=>sessionStorage])try{const v=g().getItem('mcp-token');if(v)return v}catch{}return''};
-const lupa=()=>{token='';for(const u of petiGambar.values())URL.revokeObjectURL(u);petiGambar.clear();for(const g of[()=>localStorage,()=>sessionStorage])try{g().removeItem('mcp-token')}catch{}};
+let token='';const petiGambar=new Map();
+const simpanan=()=>{try{return localStorage.getItem('mcp-token')||''}catch{return''}};
+const ingat=t=>{token=t;try{localStorage.setItem('mcp-token',t)}catch{throw Error('Pelayar ini tidak membenarkan simpanan. Matikan mod peribadi, kemudian buka semula.')}};
+const lupa=()=>{token='';for(const u of petiGambar.values())URL.revokeObjectURL(u);petiGambar.clear();try{localStorage.removeItem('mcp-token')}catch{}};
 async function api(aksi,o={}){let r;try{r=await(await fetch(AWAN,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({aksi,token,...o})})).json()}catch{throw Error('Google Drive tidak dapat dihubungi. Semak sambungan internet, kemudian cuba semula.')}if(r.ralat)throw Error(r.ralat);return r}
-/* Kata laluan tidak pernah dihantar atau disimpan; hanya kunci terbitannya */
-async function terbit(k){const e=new TextEncoder(),b=await crypto.subtle.importKey('raw',e.encode(k.normalize('NFC')),'PBKDF2',false,['deriveBits']);return[...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode('my-career-portfolio|'+AWAN),iterations:310000},b,256))].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const ke64=async b=>{const u=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=()=>no(Error('Fail tidak dapat dibaca.'));f.readAsDataURL(new Blob([b]))});return u.slice(u.indexOf(',')+1)};
 const dari64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-async function masuk(){const{sedia}=await api('status');await new Promise(ok=>{const d=document.createElement('dialog');d.className='small';
- d.innerHTML=`<form><h2>${sedia?'Masuk ke Google Drive':'Tetapkan kata laluan'}</h2>${sedia?'':'<p class="mute">Kata laluan ini melindungi rekod anda. Guna sekurang-kurangnya 12 aksara dan jangan guna kata laluan akaun Google.</p>'}<label><span>Kata laluan</span><input type="password" name="a" required ${sedia?'':'minlength="12"'} autocomplete="${sedia?'current':'new'}-password"></label>${sedia?'':'<label><span>Ulang kata laluan</span><input type="password" name="b" required autocomplete="new-password"></label>'}<label class="chk"><input type="checkbox" name="i"><span>Ingat pada peranti ini</span></label><p class="err" role="alert"></p><div class="foot"><button type="button" class="btn">Batal</button><button class="btn main">${sedia?'Masuk':'Tetapkan dan masuk'}</button></div></form>`;
- const f=d.querySelector('form'),er=d.querySelector('.err');d.querySelector('[type=button]').onclick=()=>d.close();d.onclose=()=>{d.remove();ok()};
- f.onsubmit=async e=>{e.preventDefault();if(f.b&&f.a.value!==f.b.value){er.textContent='Kedua-dua kata laluan tidak sama.';return}const b=d.querySelector('.main');b.disabled=true;er.textContent='';
-  try{token=await terbit(f.a.value);if(!sedia)await api('cipta');const r=await api('buka');try{(f.i.checked?localStorage:sessionStorage).setItem('mcp-token',token)}catch{}d.close();await bukaAwan(r)}catch(x){if(d.open)er.textContent=x.message;else $('#serr').textContent=x.message;b.disabled=false}};
- document.body.append(d);d.showModal()})}
+/* Masuk terus: peranti pertama menjana kunci rawak sendiri; peranti lain menerimanya melalui pautan #k=... */
+const kunciPautan=()=>(location.hash.match(/^#k=([0-9a-f]{64})$/)||[])[1]||'';
+const pautanPeranti=()=>location.origin+location.pathname+'#k='+token;
+async function masuk(){const lama=simpanan(),baru=kunciPautan();if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+ for(const k of[baru,lama])if(k){token=k;try{const r=await api('buka');ingat(k);await bukaAwan(r);return}catch(x){if(!/kata laluan salah/i.test(x.message))throw x}}
+ token='';if((await api('status')).sedia){lupa();throw Error('Peranti ini belum disambungkan. Pada peranti yang sudah masuk, buka Profil, tekan Salin pautan peranti, kemudian buka pautan itu di sini.')}
+ ingat([...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,'0')).join(''));try{await api('cipta')}catch(x){lupa();throw x}
+ await bukaAwan()}
 async function bukaAwan(r){r=r||await api('buka');
  if(r.ada){await load(new File([dari64(r.data)],r.nama));handle={awan:true,name:r.nama};stamp=r.versi;status();return}
- const a=await ask(r.hilang?'Fail Excel tidak dijumpai':'Mulakan rekod anda',r.hilang?'Fail portfolio telah dipadam atau berada dalam Sampah Google Drive. Pulihkan fail itu di Drive, kemudian masuk semula. Atau mula dengan fail lain.':'Belum ada fail portfolio dalam Google Drive. Import fail Excel yang sudah ada, atau mula dengan fail kosong.',[['Batal',''],['Mula kosong','baru'],['Import fail Excel','import','main']]);
- if(a==='import'){tunggu=true;$('#file').click()}
- if(a==='baru'){wb=new ExcelJS.Workbook();db=blank();page='Profil';await mulaAwan()}}
-async function mulaAwan(){tunggu=false;handle={awan:true,name:'Portfolio_Kerjaya.xlsx'};stamp='';demo=false;dirty=true;yr='';rep=null;enter();await save()}
+ if(r.hilang){const a=await ask('Fail Excel tidak dijumpai','Fail portfolio telah dipadam atau berada dalam Sampah Google Drive. Pulihkan fail itu di Drive, kemudian cuba semula, atau mula dengan fail kosong.',[['Cuba semula','','main'],['Mula kosong','baru','del']]);if(a!=='baru')throw Error('Pulihkan Portfolio_Kerjaya.xlsx dalam Google Drive, kemudian tekan Cuba semula.')}
+ wb=new ExcelJS.Workbook();db=blank();page='Dashboard';await mulaAwan()}
+async function mulaAwan(){handle={awan:true,name:'Portfolio_Kerjaya.xlsx'};stamp='';demo=false;dirty=true;yr='';rep=null;enter();await save()}
 /* Gambar besar dikecilkan sebelum dimuat naik; PDF dihantar seperti asal */
 async function sediaFail(f){if(f.type==='application/pdf'||!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size<1.5e6)return f;try{const b=await createImageBitmap(f),k=Math.min(1,2400/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);return await new Promise(o=>c.toBlob(o,'image/jpeg',.88))||f}catch{return f}}
 /* Gambar peribadi diambil melalui Apps Script apabila hampir kelihatan, tiga serentak */
@@ -399,7 +400,7 @@ async function start(a){
  $('#serr').textContent='';
  try{
   if(a!=='demo'&&!window.ExcelJS)throw Error('Komponen Excel tidak dapat dimuatkan. Semak sambungan internet, kemudian muat semula halaman.');
-  if(a==='awan'){tunggu=false;token=simpanan();if(token){$('#serr').textContent='Membuka Google Drive…';try{await bukaAwan();$('#serr').textContent=''}catch(x){if(!/kata laluan/i.test(x.message))throw x;lupa();$('#serr').textContent='';await masuk()}}else await masuk()}
+  if(a==='awan'){$('#acts').hidden=true;$('#langkah').hidden=true;$('#smsg').textContent='Membuka portfolio anda…';try{await masuk()}finally{$('#acts').hidden=false;$('#smsg').textContent=''}}
   if(a==='last')await openHandle(await idb('readonly',s=>s.get('last')));
   if(a==='open'){if(window.showOpenFilePicker)await openHandle((await showOpenFilePicker({types:TYPES}))[0]);else $('#file').click()}
   if(a==='new'){let h=null;if(window.showSaveFilePicker)h=await showSaveFilePicker({suggestedName:'Portfolio_Kerjaya.xlsx',types:TYPES});
@@ -407,8 +408,9 @@ async function start(a){
   if(a==='demo'){db=sample();demo=true;handle=null;dirty=false;yr='';rep=null;page='Dashboard';enter()}
  }catch(e){if(e.name!=='AbortError'){$('#serr').textContent=e.name==='NotFoundError'?'Fail itu telah dipindahkan atau dipadam. Pilih Buka fail Excel.':e.message}}
 }
-$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)try{handle=null;await load(f);if(tunggu)await mulaAwan()}catch(x){$('#serr').textContent=x.message}};
-async function home(){if(AWAN){$('#acts').innerHTML=`<button class="btn main" data-start="awan">${simpanan()?'Buka portfolio saya':'Masuk'}</button><button class="btn" data-start="demo">Lihat contoh</button><button class="btn" data-start="open">Guna fail Excel pada komputer</button>`;$('#langkah').innerHTML='<li>Masuk dengan kata laluan portfolio anda.</li><li>Isi rekod dan pilih sijil atau gambar terus dari borang.</li><li>Semuanya disimpan dalam folder My Career Portfolio di Google Drive anda.</li>';$('#start').hidden=false;$('#app').hidden=true;$('#mesin').hidden=true;return}
+$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f){if(handle?.awan){const v=stamp,h=handle;await saving;try{handle=null;await load(f);handle=h;stamp=v;dirty=true;status();await save()}catch(x){handle=h;toast(x.message)}return}try{handle=null;await load(f)}catch(x){$('#serr').textContent=x.message}}};
+async function home(){if(AWAN){$('#acts').innerHTML='<button class="btn main" data-start="awan">Buka portfolio</button><button class="btn" data-start="demo">Lihat contoh</button>';$('#langkah').hidden=true;$('#start').hidden=false;$('#app').hidden=true;$('#mesin').hidden=true;return}
+
 let l=null;if(window.showOpenFilePicker)l=await idb('readonly',s=>s.get('last')).catch(()=>null);
  $('#acts').innerHTML=(l?`<button class="btn main" data-start="last">Sambung ${esc(l.name)}</button>`:'')+`<button class="btn ${l?'':'main'}" data-start="new">Cipta fail Excel baharu</button><button class="btn" data-start="open">Buka fail Excel</button><button class="btn" data-start="demo">Lihat contoh</button>`;
  $('#start').hidden=false;$('#app').hidden=true;$('#mesin').hidden=true}
@@ -556,7 +558,7 @@ function timeline(rs){let last=null;return`<div class="tl">${rs.map(r=>{const y=
  const ti=`<time>${esc(long(r['Tarikh mula']))}${has&&r['Tarikh tamat']?' hingga '+esc(long(r['Tarikh tamat'])):''}</time><h3><button class="open" data-edit="Aktiviti|${esc(r.ID)}">${esc(r.Tajuk||r.ID)}</button></h3>`;
  return head+`<article class="it ${has?'':'bare'}">${hx(catIcon(r.Kategori))}${has?`<div class="duo"><div class="fr">${c.length?`<div class="cert">${c.map(x=>shot(x,1000)).join("")}</div>`:''}${g.length?`<div class="pics n${n}">${g.slice(0,3).map((x,i)=>shot(x,800,i===2&&g.length>3?g.length-3:0)).join('')}</div>`:''}</div><div class="txt"><div>${ti}</div>${r.Huraian?`<p class="brief">${esc(r.Huraian)}</p>`:''}<p class="mute">${esc([r.Kategori,r.Peranan,r.Peringkat].filter(Boolean).join('. '))}${r.Status==='Draf'?' (draf)':''}</p><button class="btn" data-edit="Aktiviti|${esc(r.ID)}">Lihat atau sunting</button></div></div>`:`<div class="mini">${ti}</div>`}</article>`}).join('')}</div>`}
 function cards(rs){return`<div class="cards">${rs.map(r=>{const u=safeUrl(r.Pautan),e=embed(u);return`<article class="card"><div class="view">${e?`<iframe src="${esc(e)}" title="Pratonton ${esc(r['Tajuk bahan'])}" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" allow="fullscreen"></iframe>`:'<p class="mute">Pratonton hanya tersedia untuk pautan https.</p>'}</div><div class="info"><h2>${esc(r['Tajuk bahan'])}</h2>${link(u,r.Pautan)}<p class="mute">${esc([r.Jenis,r.Kursus,show(r.Tarikh)].filter(Boolean).join(', '))}</p>${r.Huraian?`<p>${esc(r.Huraian)}</p>`:''}<div class="foot"><button class="btn" data-edit="Bahan PdP|${esc(r.ID)}">Sunting</button>${u?`<a class="btn main" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Buka bahan</a>`:''}</div></div></article>`}).join('')}</div><p class="mute" style="margin-top:1rem">Sesetengah website tidak membenarkan pratonton. Jika kotaknya kosong, tekan Buka bahan.</p>`}
-function profil(){return`<div class="pic">${db.photo?`<img src="${db.photo}" alt="Gambar profil semasa">`:''}<label><span>${db.photo?'Tukar gambar profil':'Gambar profil'}</span><input type="file" id="pic" accept="image/jpeg,image/png,image/webp"></label></div><form id="pf" class="grid" style="max-width:760px">${PROFIL.map(([k,t])=>`<label><span>${k}</span><input name="${k}" type="${t}" value="${esc(db.profil[k]||'')}"></label>`).join('')}<div class="wide"><button class="btn main">Simpan profil</button></div></form><section class="sec" style="max-width:70ch"><h2>Pilihan dropdown</h2><p class="mute">Untuk menambah kategori, peranan atau peringkat, sunting helaian Senarai dalam fail Excel, kemudian buka semula fail itu di sini.</p></section>${demo?'':'<section class="sec"><button class="btn" id="exit">'+(handle?.awan?'Log keluar':'Tutup fail ini')+'</button></section>'}`}
+function profil(){return`<div class="pic">${db.photo?`<img src="${db.photo}" alt="Gambar profil semasa">`:''}<label><span>${db.photo?'Tukar gambar profil':'Gambar profil'}</span><input type="file" id="pic" accept="image/jpeg,image/png,image/webp"></label></div><form id="pf" class="grid" style="max-width:760px">${PROFIL.map(([k,t])=>`<label><span>${k}</span><input name="${k}" type="${t}" value="${esc(db.profil[k]||'')}"></label>`).join('')}<div class="wide"><button class="btn main">Simpan profil</button></div></form><section class="sec" style="max-width:70ch"><h2>Pilihan dropdown</h2><p class="mute">Untuk menambah kategori, peranan atau peringkat, sunting helaian Senarai dalam fail Excel, kemudian buka semula fail itu di sini.</p></section>${handle?.awan?'<section class="sec" style="max-width:70ch"><h2>Guna pada telefon atau komputer lain</h2><p class="mute">Salin pautan ini dan buka sekali sahaja pada peranti itu. Sesiapa yang memegang pautan ini boleh membuka portfolio anda, jadi hantar kepada diri sendiri sahaja.</p><div class="acts2"><button class="btn main" id="salin">Salin pautan peranti</button><button class="btn" id="putus">Putuskan peranti ini</button></div></section><section class="sec" style="max-width:70ch"><h2>Import fail Excel</h2><p class="mute">Gantikan semua rekod semasa dengan rekod daripada fail Excel lain.</p><div class="acts2"><button class="btn" id="import">Pilih fail Excel</button></div></section>':demo?'':'<section class="sec"><button class="btn" id="exit">Tutup fail ini</button></section>'}`}
 function report(){
  const Y=years();rep=rep||{a:yr||NOW,b:yr||NOW,m:false,e:true};if(+rep.a>+rep.b)[rep.a,rep.b]=[rep.b,rep.a];
  const a=+rep.a,b=+rep.b,In=(n,r)=>n==='Jawatan'?yearOf(n,r)<=b&&(isIso(r['Tarikh tamat'])?+r['Tarikh tamat'].slice(0,4):9999)>=a:yearOf(n,r)>=a&&yearOf(n,r)<=b;
@@ -615,7 +617,10 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button');i
  if(d.shot)big(d.shot);else if(d.start)start(d.start);else if(d.page){page=d.page;flt={q:'',k:'',p:'',s:''};render();scrollTo(0,0)}else if('y'in d){yr=String(yr)===d.y?'':d.y;rep=null;const x=$('.scroll').scrollLeft;$('#dash').innerHTML=dash();$('.scroll').scrollLeft=x;$(`[data-y="${d.y}"]`)?.focus()}
  else if(d.new)edit(d.new);else if(d.edit){const[n,id]=d.edit.split('|');edit(n,db[n].find(r=>r.ID===id))}
  else if(t.id==='save')save();else if(t.id==='print')print();
- else if(t.id==='exit'){if(dirty&&await ask('Tutup tanpa menyimpan?','Ada perubahan yang belum ditulis ke Excel.',[['Batal',''],['Tutup fail','ya','del']])!=='ya')return;dirty=false;if(handle?.awan)lupa();handle=null;page='Dashboard';home()}});
+ else if(t.id==='salin'){try{await navigator.clipboard.writeText(pautanPeranti());toast('Pautan disalin. Buka pautan itu pada peranti lain.')}catch{prompt('Salin pautan ini:',pautanPeranti())}}
+ else if(t.id==='putus'){if(await ask('Putuskan peranti ini?','Peranti ini tidak lagi boleh membuka portfolio anda. Pastikan peranti lain masih bersambung, atau simpan pautan peranti dahulu.',[['Batal',''],['Putuskan','ya','del']])!=='ya')return;await saving;dirty=false;lupa();handle=null;page='Dashboard';home()}
+ else if(t.id==='import'){const n=Object.keys(S).reduce((a,k)=>a+db[k].length,0);if(n&&await ask('Gantikan semua rekod?',`${n} rekod semasa akan digantikan dengan kandungan fail yang anda pilih.`,[['Batal',''],['Pilih fail','ya','del']])!=='ya')return;$('#file').click()}
+ else if(t.id==='exit'){if(dirty&&await ask('Tutup tanpa menyimpan?','Ada perubahan yang belum ditulis ke Excel.',[['Batal',''],['Tutup fail','ya','del']])!=='ya')return;dirty=false;handle=null;page='Dashboard';home()}});
 document.addEventListener('input',e=>{const f=e.target.dataset?.f,r=e.target.dataset?.r;if(f){if(f==='yr'){yr=e.target.value;rep=null}else flt[f]=e.target.value;$('#rows').innerHTML=table(page,rowsOf(page))}
  if(r){rep[r]=e.target.type==='checkbox'?e.target.checked:+e.target.value;body();$(`[data-r="${r}"]`).focus()}});
 document.addEventListener('change',e=>{if(e.target.id==='pic'&&e.target.files[0])setPic(e.target.files[0])});
@@ -635,7 +640,7 @@ function sample(){const d=blank(),K=LISTS.Kategori,Y=NOW;d.profil={Nama:'Nama Co
  put('Pengajaran',{Kursus:'Pemasangan elektrik',Tahun:Y,Semester:'1',Kelas:'Kelas A','Bilangan pelajar':25,'Jam seminggu':12,'Kadar lulus (%)':96});
  put('Kelayakan',{'Nama kelayakan':'Pentauliahan pegawai penilai',Jenis:'Pentauliahan',Institusi:'Badan Contoh','Tarikh diperoleh':(Y-3)+'-02-01','Tarikh luput':new Date(Date.now()+40*864e5).toISOString().slice(0,10)});
  put('Bahan PdP',{'Tajuk bahan':'Contoh website bahan',Pautan:'https://example.com/',Jenis:'Website',Kursus:'Pemasangan elektrik',Tarikh:Y+'-06-10',Huraian:'Gantikan dengan pautan website anda sendiri.'});return d}
-home();if(AWAN&&simpanan())start('awan');air($('#air0'),.8,.45,.3);
+home();if(AWAN)start('awan');addEventListener('hashchange',()=>{if(AWAN&&kunciPautan()&&!dirty)start('awan')});air($('#air0'),.8,.45,.3);
 </script>
 </body>
 </html>
