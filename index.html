@@ -294,7 +294,7 @@ const dari64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const kunciPautan=()=>(location.hash.match(/^#k=([0-9a-f]{64})$/)||[])[1]||'';
 async function masuk(){const lama=simpanan(),baru=kunciPautan();if(location.hash)history.replaceState(null,'',location.pathname+location.search);
  for(const k of[baru,lama])if(k){token=k;try{const r=await api('buka');ingat(k);admin=ambilAdmin();await bukaAwan(r);return}catch(x){if(!/belum disambungkan/i.test(x.message))throw x}}
- token='';if((await api('status')).sedia){lupa();if(await logAdmin())await bukaAwan();else $('#smsg').textContent='';return}
+ token='';const st=await api('status');if(st.sedia){lupa();if(!st.admin)throw Error('Kata laluan admin belum ditetapkan. Tetapkan dahulu dalam pelayar yang sudah membuka portfolio ini, kemudian tekan Buka portfolio di sini.');if(await logAdmin())await bukaAwan();else $('#smsg').textContent='';return}
  ingat([...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,'0')).join(''));try{await api('cipta')}catch(x){lupa();throw x}
  await bukaAwan()}
 /* Kata laluan ditukar kepada kunci terbitan dalam pelayar; kata laluan asal tidak dihantar atau disimpan */
